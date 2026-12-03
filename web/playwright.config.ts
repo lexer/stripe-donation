@@ -6,15 +6,24 @@ const backendURL = `http://127.0.0.1:${backendPort}`;
 
 export default defineConfig({
   testDir: './test/ui-e2e',
-  testIgnore: 'stripe-browser-proof.test.ts',
   workers: 1,
-  use: { baseURL, browserName: 'chromium' },
+  timeout: 90_000,
+  expect: { timeout: 45_000 },
+  use: {
+    baseURL,
+    browserName: 'chromium',
+    trace: 'off',
+    screenshot: 'off',
+    video: 'off',
+  },
   webServer: [
     {
       command: 'node ../backend/dist/main.js',
       env: {
         DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
         PORT: backendPort,
+        NODE_ENV: 'test',
+        DONATION_E2E_ADMIN_PORT: '4177',
       },
       url: `${backendURL}/readyz`,
     },

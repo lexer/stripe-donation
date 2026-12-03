@@ -4,7 +4,11 @@ import type {
   StripePaymentGateway,
 } from './domain/payment-gateway';
 
-export class RealStripePaymentGateway implements StripePaymentGateway {
+import type { TestPaymentCleanup } from './testing/donation-test-administration';
+
+export class RealStripePaymentGateway
+  implements StripePaymentGateway, TestPaymentCleanup
+{
   private readonly stripe: Stripe;
 
   constructor(
@@ -62,6 +66,20 @@ export class RealStripePaymentGateway implements StripePaymentGateway {
 
   async retrieve(paymentId: string): Promise<PaymentSnapshot> {
     return this.map(await this.stripe.paymentIntents.retrieve(paymentId));
+  }
+
+  async cancelOwned(paymentId: string): Promise<void> {
+    const payment = await this.stripe.paymentIntents.retrieve(paymentId);
+    if (payment.livemode || payment.metadata.application_scope !== this.scope)
+      throw new Error('Payment is outside this test run');
+    if (
+      [
+        'requires_payment_method',
+        'requires_confirmation',
+        'requires_action',
+      ].includes(payment.status)
+    )
+      await this.stripe.paymentIntents.cancel(paymentId);
   }
 
   private map(payment: Stripe.PaymentIntent): PaymentSnapshot {

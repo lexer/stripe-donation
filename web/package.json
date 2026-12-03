@@ -18,6 +18,7 @@
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "1",
     "@types/node": "22",
+    "fast-check": "4.8.0",
     "typescript": "5",
     "vite": "7",
     "vite-plugin-solid": "2",

@@ -67,7 +67,7 @@ Commit the inserted pending record before any Stripe call. If persistence or com
 
 ### 4. Use integer USD cents and server-controlled confirmation
 
-Parse decimal strings into integer cents without floating-point multiplication. Cents are permitted; dollars means USD currency. Validate precision, positivity, safe integer representation, and the configured account's supported USD range on both boundaries. No additional business cap/minimum was requested. Centralize provider-required limits and expose them through public configuration. USD-settled accounts have a documented minimum of USD 0.50; respect actual account and API constraints.
+Parse decimal strings into integer cents. Validate precision, safe integer representation, and the fixed inclusive USD range of $0.50–$100.00 in both apps. There is no donation-configuration endpoint. Vite embeds only the public publishable key from STRIPE_PUBLISHABLE_KEY; secret keys remain server-only.
 
 Mount Stripe's real Payment Element through framework-independent Stripe.js in SolidJS. Restrict payment methods to cards, do not create a Customer or enable saved cards, and do not request optional name, email, or shipping fields. Required card fields go directly to Stripe.
 
@@ -147,13 +147,12 @@ Submission responses and status recovery share one transition path. Use the auth
 
 Declined IDs cannot be reconfirmed. Success never regresses, and an API response for one ID cannot alter a newer form. A timeout, request acceptance, `processing`, or outstanding authentication is not a terminal outcome. Initial `requires_payment_method` before confirmation is also unresolved; a decline must belong to the actual submitted confirmation, not be inferred from an unconfirmed payment. Keep loading while unknown and make required authentication usable. Local validation errors before any payment submission can be corrected without charging.
 
-### 7. Define three small shared HTTP contracts
+### 7. Define small shared HTTP contracts
 
 Use framework-independent DTOs in `shared/`, typed input DTOs, domain validation exceptions, safe provider mapping, and no-store responses. No session bootstrap, cookies, generation fields, browser ownership lookup, or separate attempt resources are required.
 
 | Endpoint | Contract |
 | --- | --- |
-| `GET /api/donations/config` | Publishable key and supported USD limits only. |
 | `POST /api/donations` | Submit UUID, integer amount, and ConfirmationToken reference; reserve once, replay existing results, reject changed data or retired IDs. |
 | `POST /api/donations/:id/status` | Resolve latest state; retire genuinely absent IDs before returning missing; reconcile existing payments or resume committed unfinished payment work. |
 
@@ -161,11 +160,11 @@ Use successful responses for known business outcomes, including decline DTOs; 20
 
 ### 8. Keep single-request fake API tests and real sandbox UI tests
 
-API E2E uses real NestJS HTTP and migrated Postgres with a handwritten `FakeStripePaymentGateway implements StripePaymentGateway`. Each case has one request under test and separate setup/cleanup. Independently cover configuration, submission, replay, changed data, terminal decline, unknown status, missing-ID retirement, delayed submissions to retired IDs, and crash/status reconciliation. Do not configure a signing secret or expose a webhook route for these tests. Test contention at the database layer and full flows through UI tests.
+API E2E uses real NestJS HTTP and migrated Postgres with a handwritten `FakeStripePaymentGateway implements StripePaymentGateway`. Each case has one request under test and separate setup/cleanup. Independently cover submission, replay, changed data, terminal decline, unknown status, missing-ID retirement, delayed submissions to retired IDs, and crash/status reconciliation. Do not configure a signing secret or expose a webhook route for these tests. Test contention at the database layer and full flows through UI tests.
 
-UI tests enter actual hosted fields using predefined cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` declines, and `4000 0000 0000 9995` declines for insufficient funds. Use a future expiry/CVC and a documented authentication card for bank-action coverage. Do not substitute fake Stripe, fabricated responses, or server-preconfirmed payments.
+Keep exactly two donation UI scenarios against the real sandbox: a successful payment with `4242 4242 4242 4242` and a declined payment with `4000 0000 0000 0002`. Use a future expiry/CVC and wait for the visible outcome beside the reset empty form. Do not inspect response bodies or call Stripe SDK, REST, or CLI from tests or fixtures. Stripe.js and the backend own all provider communication and cleanup. Preserve the contributors example test. Retire the temporary tooling proof when the application UI suite replaces it.
 
-UI tests drive the browser and wait for visible loading, success, or decline states, then verify the reset form. Outcome assertions do not inspect HTTP response bodies. Browser-storage checks remain appropriate for ID persistence/recovery scenarios. Test code and fixtures never call Stripe SDK, REST, or CLI payment APIs, inspect charges, or use the secret key. Only the real application backend and Stripe.js communicate with Stripe. Do not add provider-inspection endpoints solely for UI assertions. UI tests do not independently audit Stripe charge counts; domain, database, and single-request API tests verify per-ID uniqueness, stable keys, and fake-provider operation effects. Cover success/decline/missing resets, new ID after decline, new-tab loading for unresolved payments, refresh, repeated clicks, coordinated tabs, transport loss, and old results after a new ID. Dropping an application response must preserve the real Stripe operation. Add named/property tests for immutable amounts and terminal identities and real-SQL tests for every store operation and missing-versus-submit contention.
+Cover validation, authentication, deliberate repeat submissions, refresh/new-tab recovery, simultaneous tabs, transport failures, stale results, and polling timing in domain/model, real-SQL, and one-request fake-Stripe API tests. UI tests do not independently audit charge counts. A failure to reset hosted fields after a completed donation preserves the final outcome and provides Reload form; reload never resubmits the cleared completed identity.
 
 ### 9. Reproduce the sandbox lifecycle inside one container
 

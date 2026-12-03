@@ -34,8 +34,3 @@ if [[ $target != backend ]]; then
 fi
 
 "$container" exec bash /workspace/backend/scripts/verify-database-suites "$target"
-
-if [[ $target != backend ]]; then
-  run_pnpm backend proof:check
-  run_pnpm web exec playwright test --config playwright.proof.config.ts
-fi

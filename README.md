@@ -25,28 +25,15 @@ owns provider communication and cleanup.
 ## Verification
 
 Run `./verify` for lint, both builds, unit tests, one test-database reset and
-seed, database tests, API tests, UI tests, and the sandbox browser feasibility
-proof. Run `./verify-backend` for backend checks without Stripe credentials.
+seed, database tests, API tests, and real Stripe sandbox UI tests. Run `./verify-backend` for backend checks without Stripe credentials.
 All verification runs in the worktree's container.
 
-The tooling proof uses a separate page and server on container ports 4175 and
-4176. It is not the donation feature or evidence of full donation coverage.
-Run it separately after installing frozen dependencies with:
-
-```sh
-.agents/skills/worktree-container/scripts/container exec pnpm --dir /workspace/web exec playwright test --config playwright.proof.config.ts
-```
-
-The proof enters Stripe's predefined successful test card into actual hosted
-fields and waits for a visible result. Its application server performs the
-real sandbox payment and owns cleanup. A blocked hosted interaction fails the
-test; there is no fake-provider fallback. Successful sandbox payment records
-remain tagged test history.
+The donation page itself proves the sandbox integration. The temporary tooling
+proof has been retired.
 
 ## Donation persistence
 
-Donations use integer USD cents from 50 through 99,999,999, the provider limits
-for this card flow. Submitted amount and ConfirmationToken reference never
+Donations use integer USD cents from 50 through 10,000 ($0.50–$100.00 inclusive). Submitted amount and ConfirmationToken reference never
 change. PostgreSQL reserves a UUID with a plain insert; conflicting
 requests catch a typed uniqueness exception and read the committed record in a
 separate statement. Payment IDs are
@@ -68,11 +55,13 @@ separate statement without overwriting immutable parameters.
 
 ## Donation API
 
-`GET /api/donations/config` returns the publishable key and USD limits.
+The form uses fixed USD limits. Vite includes only STRIPE_PUBLISHABLE_KEY from
+the root environment in the client bundle; there is no configuration API.
 `POST /api/donations` accepts the shared DonationSubmissionDto: donationId,
 amountCents, and confirmationTokenId. Domain objects validate incoming data and
 throw DomainValidationException. An exception filter maps it to Nest's standard
-422 response with statusCode, error, and message fields. Controllers only map
+422 response. All unsuccessful HTTP responses share ApiErrorDto: statusCode,
+error, and message (a string or an array of validation messages). Controllers only map
 transport data. No origin check or injected clock is needed.
 
 A synchronous success or decline returns 200; unresolved work returns 202.
@@ -97,3 +86,28 @@ or injected clock. A payment ID is bound atomically before confirmation.
 If Stripe prunes a creation key, a retried unknown creation can leave an
 unconfirmed, uncharged orphan; only the bound payment can be confirmed.
 Keep historical terminal and retired identities during rollbacks.
+
+## Donation page and sandbox UI tests
+
+Use `.agents/skills/worktree-container/scripts/container preview` to start the
+application against app_dev. The root page accepts USD and card details through
+Stripe-hosted fields. Submitted inputs remain frozen while unresolved. Success
+and decline both restore an empty form with an accessible outcome message;
+only a deliberate new submission starts another donation.
+
+Application UI tests use the real backend and sandbox with no webhook secret or
+listener. There are two donation scenarios: card 4242 4242 4242 4242 succeeds;
+4000 0000 0000 0002 declines. Recovery, validation, and authentication rules
+have model and single-request API coverage.
+Use expiry 12/34 and CVC 123. Tests enter hosted fields and assert visible
+messages and empty reset fields, without inspecting response bodies or calling
+Stripe APIs. API E2E continues to use its separate handwritten fake gateway.
+
+Playwright manages backend/preview startup and awaits readiness. Scenario-owned
+cleanup uses an unpublished loopback listener on container port 4177, enabled
+only by NODE_ENV=test, DONATION_E2E_ADMIN_PORT, and app_test. Ordinary startup
+has no cleanup endpoint. The backend verifies run ownership before cancelling
+safe unresolved payments; completed sandbox history remains tagged.
+
+If replacement hosted fields cannot load after completion, the outcome remains
+visible and Reload form starts a fresh form without resubmitting the donation.

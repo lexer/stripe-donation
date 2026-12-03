@@ -7,7 +7,7 @@ Accept one-time USD card donations on a single page, recover their state using t
 ## ADDED Requirements
 
 ### Requirement: Single-page USD donation form
-The root page SHALL collect a USD amount and card details with one Donate action. Amounts SHALL use integer cents and the configured Stripe account's supported USD limits. Card details SHALL be collected by Stripe-hosted fields and SHALL NOT pass through application servers.
+The root page SHALL collect a USD amount and card details with one Donate action. Amounts SHALL use integer cents and fixed inclusive limits of $0.50–$100.00. Card details SHALL be collected by Stripe-hosted fields and SHALL NOT pass through application servers.
 
 #### Scenario: Submit a valid donation
 - **WHEN** the donor enters a valid amount and card and activates Donate

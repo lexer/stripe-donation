@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Verify donation contracts independently of Stripe availability while proving complete user payment flows and poll-driven recovery through Stripe's real sandbox without webhook delivery.
+Verify donation contracts independently of Stripe availability while proving successful and declined user payment flows through Stripe's real sandbox without webhook delivery.
 
 ## ADDED Requirements
 
@@ -64,7 +64,7 @@ Donation persistence operations SHALL have tests executing real SQL against the 
 - **AND** they verify no overlapping status requests, cancellation on terminal outcome or ID change, and retention of the ID while unresolved
 
 ### Requirement: UI E2E tests use real Stripe sandbox payments
-Donation UI E2E tests SHALL interact with the actual page and Stripe-hosted fields using the real backend, database, and sandbox. Application Stripe calls SHALL remain real. Payment-outcome assertions SHALL wait for visible success or decline messages and verify the reset form without inspecting network response bodies. The suite SHALL run without webhook delivery or a signing secret.
+Donation UI E2E tests SHALL interact with the actual page and Stripe-hosted fields using the real backend, database, and sandbox. Application Stripe calls SHALL remain real. Payment-outcome assertions SHALL wait for visible success or decline messages and verify the reset form without inspecting network response bodies. The suite SHALL contain exactly two donation scenarios, success and decline, and SHALL run without webhook delivery or a signing secret. Validation, authentication, repeat submissions, and recovery SHALL be covered by model, database, and single-request API tests.
 
 #### Scenario: Real successful donation
 - **WHEN** the browser submits a donation using Stripe's predefined successful test card
@@ -72,30 +72,12 @@ Donation UI E2E tests SHALL interact with the actual page and Stripe-hosted fiel
 - **AND** the test waits for that visible state without querying Stripe or inspecting HTTP response bodies
 
 #### Scenario: Real declined donation
-- **WHEN** the browser submits a predefined generic-decline or insufficient-funds card
+- **WHEN** the browser submits the predefined generic-decline card
 - **THEN** the page exits loading only when the decline is established and shows a safe error
 - **AND** a visible accessible decline message remains beside the empty form and its localStorage ID is cleared
 
-#### Scenario: Submit again after a decline
-- **WHEN** the donor fills the fresh form with a predefined successful card after a decline
-- **THEN** the new submission uses a new donation ID and can use a new amount
-- **AND** browser interactions do not resubmit the declined donation ID
-
-#### Scenario: Open a tab with a missing ID
-- **WHEN** localStorage contains an ID that the backend authoritatively resolves as missing
-- **THEN** the page clears that ID and displays an empty form
-- **AND** a delayed submission for the discarded ID cannot later charge
-
-#### Scenario: Open a tab with unresolved status
-- **WHEN** localStorage contains an ID whose payment outcome is unknown
-- **THEN** the tab displays loading, retains the same ID, and does not submit a new donation
-
-#### Scenario: Recover an interrupted real payment
-- **WHEN** a real sandbox donation is submitted and the page is refreshed, opened in another tab, or loses a response
-- **THEN** the page retains the original donation ID while unresolved and transitions from loading to a visible terminal message and empty form without submitting a replacement ID
-
 ### Requirement: UI test code does not call Stripe directly
-UI test code, including fixtures, SHALL NOT call Stripe SDK, REST, or CLI payment APIs. Stripe.js and the backend SHALL own Stripe communication. UI outcome assertions SHALL use visible states without response-body inspection or provider-inspection endpoints. Recovery tests SHALL check browser storage where relevant. Setup/cleanup SHALL use application APIs or the isolated application test administration listener.
+UI test code, including fixtures, SHALL NOT call Stripe SDK, REST, or CLI payment APIs. Stripe.js and the backend SHALL own Stripe communication. UI outcome assertions SHALL use visible states without response-body inspection or provider-inspection endpoints. Setup/cleanup SHALL use application APIs or the isolated application test administration listener.
 
 #### Scenario: Assert a payment outcome through visible form state
 - **WHEN** a real browser donation completes
@@ -112,7 +94,7 @@ UI E2E scenarios SHALL use Stripe's documented card numbers for their intended o
 
 #### Scenario: Standard card fixtures
 - **WHEN** success and failure UI scenarios run
-- **THEN** success uses `4242 4242 4242 4242`, generic decline uses `4000 0000 0000 0002`, and insufficient funds uses `4000 0000 0000 9995`
+- **THEN** success uses `4242 4242 4242 4242`, decline uses `4000 0000 0000 0002`
 - **AND** card values are entered only into Stripe's hosted browser fields
 
 ### Requirement: Sandbox verification requires no webhook infrastructure
@@ -123,11 +105,6 @@ The Dev Container SHALL reproducibly include a pinned Stripe CLI, CA certificate
 - **THEN** unit checks precede one test-database reset, migration, and baseline seed
 - **AND** database, fake-Stripe API E2E, and real-sandbox UI E2E suites run serially in that order
 - **AND** server readiness is established before browser tests and no webhook delivery is required for them to pass
-
-#### Scenario: Recover real payment while webhook delivery is absent
-- **WHEN** a real sandbox payment outcome is unresolved locally after a lost response and webhook delivery is disabled
-- **THEN** the page resolves that same donation through the real backend and the test waits for a visible success or decline message
-- **AND** the test does not send a new donation submission or query Stripe directly
 
 ### Requirement: Missing prerequisites fail visibly
 UI verification SHALL fail with a clear prerequisite error when sandbox credentials are absent, expired, live-mode, incompatible, or the test servers cannot become ready. A blocked hosted payment interaction or unavailable Stripe service SHALL fail the real test instead of being silently skipped, substituted, or counted as passing.
