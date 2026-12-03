@@ -6,6 +6,9 @@ import type {
 import type { DonationApi } from '../domain/donation-form';
 
 export class HttpDonationApi implements DonationApi {
+  constructor(
+    private readonly fetcher: typeof fetch = fetch.bind(globalThis),
+  ) {}
   async submit(
     submission: DonationSubmissionDto,
   ): Promise<DonationResponseDto> {
@@ -31,7 +34,7 @@ export class HttpDonationApi implements DonationApi {
     body: DonationSubmissionDto | undefined,
     id: string,
   ): Promise<DonationResponseDto | 'missing'> {
-    const response = await fetch(path, {
+    const response = await this.fetcher(path, {
       method: 'POST',
       cache: 'no-store',
       signal: AbortSignal.timeout(25_000),

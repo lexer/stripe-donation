@@ -1,10 +1,10 @@
-import {
-  loadStripe,
-  type Stripe,
-  type StripeElements,
-  type StripeElementsOptions,
-  type StripePaymentElement,
+import type {
+  Stripe,
+  StripeElements,
+  StripeElementsOptions,
+  StripePaymentElement,
 } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js/pure';
 import type { CardFields } from '../domain/donation-form';
 
 export class StripeCardFields implements CardFields {

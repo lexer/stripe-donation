@@ -7,7 +7,7 @@ Accept one-time USD card donations on a single page, recover their state using t
 ## ADDED Requirements
 
 ### Requirement: Single-page USD donation form
-The root page SHALL collect a USD amount and card details with one Donate action. Amounts SHALL use integer cents and fixed inclusive limits of $0.50–$100.00. Card details SHALL be collected by Stripe-hosted fields and SHALL NOT pass through application servers.
+The root page SHALL collect a USD amount and card details with one Donate action. Amounts SHALL use integer cents and fixed inclusive limits of $0.50–$100.00. USD SHALL be fixed in Stripe adapters; domain models and donation records SHALL NOT carry a currency field. Card details SHALL be collected by Stripe-hosted fields and SHALL NOT pass through application servers.
 
 #### Scenario: Submit a valid donation
 - **WHEN** the donor enters a valid amount and card and activates Donate
@@ -20,7 +20,7 @@ The root page SHALL collect a USD amount and card details with one Donate action
 - **AND** the API independently rejects invalid amounts and non-USD currency
 
 ### Requirement: Submitted amounts are immutable
-A submitted donation's amount and USD currency SHALL remain fixed for all transport retries and recovery. Reusing its ID with different submission data SHALL fail without changing or repeating the payment.
+A submitted donation's amount SHALL remain fixed for all transport retries and recovery. Reusing its ID with different submission data SHALL fail without changing or repeating the payment.
 
 #### Scenario: Replay changes the amount
 - **WHEN** an existing donation ID is submitted with a different amount
@@ -215,7 +215,7 @@ The application SHALL resolve payments through Stripe API responses and status r
 - **AND** it does not charge the donation again
 
 ### Requirement: Trusted Stripe API outcomes update only their matching donation
-The server SHALL validate the matching payment ID, amount, USD currency, metadata, and environment in Stripe API results. Repeated or delayed results SHALL be safe, success SHALL NOT regress, and a result for another payment SHALL NOT create a donation or change the wrong donation's outcome.
+The server SHALL validate the matching payment ID, amount, metadata, and environment in Stripe API results. Repeated or delayed results SHALL be safe, success SHALL NOT regress, and a result for another payment SHALL NOT create a donation or change the wrong donation's outcome.
 
 #### Scenario: Repeated or delayed result
 - **WHEN** a Stripe API result is reconciled repeatedly or an older result arrives after verified success
@@ -234,7 +234,7 @@ The backend SHALL retain only donation IDs, necessary payment references, immuta
 - **AND** no Stripe Customer or future-use card configuration is created
 
 ### Requirement: Request validation belongs to domain objects
-The transport SHALL accept shared typed request DTOs and delegate donation validation to domain objects. Domain validation failures SHALL throw a standard domain validation exception mapped to a 422 response with statusCode, error, and message fields. All unsuccessful HTTP responses SHALL use the shared ApiErrorDto with statusCode, error, and message fields; message SHALL be a string or an array of validation messages. Separate donation-specific and validation-specific error DTOs SHALL NOT be used. Controllers SHALL only map transport data. No origin-validation policy or injected clock SHALL be required.
+The transport SHALL accept shared typed request DTOs and delegate request validation to domain objects. Invalid data SHALL raise DomainValidationException and return 422. Controllers SHALL only map transport data. No origin-validation policy or injected clock SHALL be required.
 
 #### Scenario: Invalid request data
 - **WHEN** a submission contains invalid amount, identity, token, shape, or unsupported fields
@@ -245,3 +245,14 @@ The transport SHALL accept shared typed request DTOs and delegate donation valid
 - **WHEN** an identical submission replays a donation requiring bank authentication
 - **THEN** the backend retrieves its existing payment and returns the necessary action secret
 - **AND** it does not create or confirm another payment
+
+### Requirement: Unsuccessful responses share the standard API error DTO
+Every unsuccessful HTTP response SHALL use the shared ApiErrorDto with statusCode, error, and message fields. Message SHALL be a string or an array of validation messages. Separate donation and validation error DTOs SHALL NOT be used.
+
+#### Scenario: Invalid submission
+- **WHEN** domain validation rejects a submission
+- **THEN** the response contains statusCode 422, error Unprocessable Entity, and an array of validation messages
+
+#### Scenario: Conflicting submission
+- **WHEN** an existing donation ID is submitted with changed parameters
+- **THEN** the response uses the same error DTO with statusCode 409 and error Conflict

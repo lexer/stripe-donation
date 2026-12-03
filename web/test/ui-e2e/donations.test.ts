@@ -11,6 +11,11 @@ test('a successful card donation shows confirmation and resets the form', async 
   page,
 }) => {
   await ready(page);
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Loading secure donation form' }),
+  ).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Donation amount' }).fill('1.01');
   await enterCard(page, '4242424242424242');
   await page.getByRole('textbox', { name: 'Donation amount' }).press('Enter');

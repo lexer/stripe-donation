@@ -64,7 +64,7 @@ Donation persistence operations SHALL have tests executing real SQL against the 
 - **AND** they verify no overlapping status requests, cancellation on terminal outcome or ID change, and retention of the ID while unresolved
 
 ### Requirement: UI E2E tests use real Stripe sandbox payments
-Donation UI E2E tests SHALL interact with the actual page and Stripe-hosted fields using the real backend, database, and sandbox. Application Stripe calls SHALL remain real. Payment-outcome assertions SHALL wait for visible success or decline messages and verify the reset form without inspecting network response bodies. The suite SHALL contain exactly two donation scenarios, success and decline, and SHALL run without webhook delivery or a signing secret. Validation, authentication, repeat submissions, and recovery SHALL be covered by model, database, and single-request API tests.
+Exactly two donation UI E2E scenarios SHALL use the actual page, hosted fields, backend, database, and real Stripe sandbox: one success and one decline. They SHALL assert visible outcomes beside an empty reset form, without reading response bodies. No webhook delivery or signing secret SHALL be required. Other rules SHALL have model, database, and one-request API coverage.
 
 #### Scenario: Real successful donation
 - **WHEN** the browser submits a donation using Stripe's predefined successful test card

@@ -9,16 +9,70 @@ import type {
   Scheduler,
 } from '../../src/donations/domain/donation-form';
 
-export class MemoryIdentity implements DonationIdentity {
+class SharedIdentityState {
   id: string | null = null;
+  readonly listeners = new Map<object, () => void>();
+  tail = Promise.resolve();
+  queued = 0;
+}
+
+export class MemoryIdentity implements DonationIdentity {
+  constructor(private readonly shared = new SharedIdentityState()) {}
+  get id() {
+    return this.shared.id;
+  }
+  set id(id: string | null) {
+    this.shared.id = id;
+  }
   read() {
-    return this.id;
+    return this.shared.id;
   }
   write(id: string) {
-    this.id = id;
+    this.shared.id = id;
+    this.notifyOthers();
   }
   clear(id: string) {
-    if (this.id === id) this.id = null;
+    if (this.read() === id) {
+      this.shared.id = null;
+      this.notifyOthers();
+    }
+  }
+  fork() {
+    return new MemoryIdentity(this.shared);
+  }
+  external(id: string | null) {
+    this.shared.id = id;
+    for (const work of this.shared.listeners.values()) work();
+  }
+  listen(work: () => void) {
+    this.shared.listeners.set(this, work);
+    return () => {
+      this.shared.listeners.delete(this);
+    };
+  }
+  async lock(
+    work: () => Promise<void>,
+    availableOnly = false,
+  ): Promise<boolean> {
+    if (availableOnly && this.shared.queued > 0) return false;
+    this.shared.queued += 1;
+    const previous = this.shared.tail;
+    let release = () => {};
+    this.shared.tail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      await work();
+      return true;
+    } finally {
+      this.shared.queued -= 1;
+      release();
+    }
+  }
+  private notifyOthers() {
+    for (const [owner, work] of this.shared.listeners)
+      if (owner !== this) work();
   }
 }
 

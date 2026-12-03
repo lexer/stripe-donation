@@ -41,7 +41,7 @@ This coordinates normal tabs sharing site storage. The API deduplicates each don
 
 Keep an outcome message in page memory when resetting fields and clearing localStorage. Verified success displays a confirmation such as "Thank you. Your donation succeeded." in an accessible status region; verified decline displays a safe decline error in an accessible alert. Both accompany a fresh form and remain visible while the donor edits it, until a new explicit submission or page navigation. Clear the old message when that submission starts. Pending/transport errors remain loading rather than showing a terminal failure. Do not persist an outcome message or additional identity in localStorage.
 
-Fix amount and USD currency at submission. Network retries repeat that operation and cannot change its amount or token reference. A definitive decline closes the donation permanently in application state; no further confirmations are accepted for that ID. Following reset, a new explicit submission can use a different amount/card and generates a new UUID.
+Fix the amount at submission. USD is constant in the Stripe adapters and is not a domain property or database column. Network retries repeat that operation and cannot change its amount or token reference. A definitive decline closes the donation permanently in application state; no further confirmations are accepted for that ID. Following reset, a new explicit submission can use a different amount/card and generates a new UUID.
 
 Keep historical successful, declined, and retired IDs so an old request returns its existing result or rejection instead of charging again. Each donation records its single confirmation operation directly, without a separate attempt resource.
 
@@ -57,7 +57,7 @@ Creation is insert-first after input validation. Do not perform a preliminary ex
 
 ```sql
 INSERT INTO donations (
-    id, amount_cents, currency, confirmation_token_reference, status
+    id, amount_cents, confirmation_token_reference, status
 )
 VALUES ($1, $2, 'usd', $3, 'submitting')
 RETURNING id;
@@ -123,7 +123,6 @@ erDiagram
     DONATION {
         uuid id PK
         bigint amount_cents
-        string currency
         string confirmation_token_reference
         string stripe_payment_id UK
         string status
@@ -131,7 +130,7 @@ erDiagram
     }
 ```
 
-The retired state has no amount, token, or provider reference; domain models validate submitted fields and all state invariants. The database enforces unique donation/payment IDs. Expose create, update, and find store methods; create throws a typed duplicate-ID exception on a uniqueness conflict. The service then reads the existing donation in a separate statement. Keep donation properties directly on the domain class and suffix shared transport objects with Dto. Persist only donation identity, amount, currency, token/payment references, status, and safe error code; omit operation phases and timestamps. Conditional updates preserve terminal outcomes and the bound payment reference without processing claims or leases. There is no browser-session table, ownership field, active-browser index, or form generation.
+The retired state has no amount, token, or provider reference; domain models validate submitted fields and all state invariants. The database enforces unique donation/payment IDs. Expose create, update, and find store methods; create throws a typed duplicate-ID exception on a uniqueness conflict. The service then reads the existing donation in a separate statement. Keep donation properties directly on the domain class and suffix shared transport objects with Dto. Persist only donation identity, amount, token/payment references, status, and safe error code; omit operation phases and timestamps. Conditional updates preserve terminal outcomes and the bound payment reference without processing claims or leases. There is no browser-session table, ownership field, active-browser index, or form generation.
 
 Do not persist customer data, card values/fingerprints, full Stripe objects, or unrelated provider data. A donation UUID is an unguessable lookup capability; return minimal state and only necessary next-action secrets, without claiming customer authentication or exposing donor history. Do not routinely log capability IDs, payment tokens, or secrets.
 
@@ -143,7 +142,7 @@ If the crash happened before Stripe creation, resume creation for that stored do
 
 Commit the reservation before remote calls, atomically bind the payment ID before confirmation, and reuse stored parameters and keys. There is no timestamp or age-based creation guard. Stripe can prune old idempotency keys; if an unknown creation is replayed after pruning, an extra unconfirmed, uncharged payment can remain. A payment is confirmed only after its ID wins the conditional database binding, and a bound ID is never replaced. This preserves one charge even when an old handler returns late. Construct provider operation keys inside the Stripe adapter rather than on the donation model.
 
-Submission responses and status recovery share one transition path. Use the authenticated Stripe SDK and check payment ID, donation metadata, amount, USD currency, and environment. Bind a recovered payment reference only to a matching submitted record, never to a retired ID. Apply outcomes conditionally so duplicate or stale API responses cannot regress a verified terminal outcome or replace the bound payment ID. No incoming payment event is needed to initiate, complete, or recover the flow.
+Submission responses and status recovery share one transition path. Use the authenticated Stripe SDK and check payment ID, donation metadata, amount, and environment. Bind a recovered payment reference only to a matching submitted record, never to a retired ID. Apply outcomes conditionally so duplicate or stale API responses cannot regress a verified terminal outcome or replace the bound payment ID. No incoming payment event is needed to initiate, complete, or recover the flow.
 
 Declined IDs cannot be reconfirmed. Success never regresses, and an API response for one ID cannot alter a newer form. A timeout, request acceptance, `processing`, or outstanding authentication is not a terminal outcome. Initial `requires_payment_method` before confirmation is also unresolved; a decline must belong to the actual submitted confirmation, not be inferred from an unconfirmed payment. Keep loading while unknown and make required authentication usable. Local validation errors before any payment submission can be corrected without charging.
 

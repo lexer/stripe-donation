@@ -111,3 +111,25 @@ safe unresolved payments; completed sandbox history remains tagged.
 
 If replacement hosted fields cannot load after completion, the outcome remains
 visible and Reload form starts a fresh form without resubmitting the donation.
+
+## Refresh and tab recovery
+
+The only application-owned localStorage value is stripe-donation.current-id.
+On refresh or in another tab, the page resolves that UUID immediately. Pending
+or unavailable results retain the ID and loading state; verified success,
+decline, or typed missing clears only the matching ID and restores an empty
+form. Missing IDs are retired so a delayed submission cannot charge later.
+
+Status checks wait 1, 2, 4, then 5 seconds repeatedly after each request finishes
+or times out. They never overlap for the same current ID and continue during
+bank authentication. Terminal results, ID changes, and page teardown cancel
+old scheduled checks; stale responses cannot reset a newer donation.
+
+Same-origin Web Locks serialize submission/reset decisions. Every submission
+rereads localStorage inside the lock; competing clicks resume recovery and
+cannot queue a second charge. Storage events are hints to reread the current
+ID. No browser session, ownership cookie, attempt record, amount, card data,
+token, or client secret is persisted in browser storage.
+
+Model, database, and single-request API tests cover recovery and coordination;
+the two real-sandbox UI cases cover success and decline.

@@ -21,6 +21,8 @@ export interface DonationIdentity {
   read(): string | null;
   write(id: string): void;
   clear(id: string): void;
+  lock(work: () => Promise<void>, availableOnly?: boolean): Promise<boolean>;
+  listen(work: () => void): () => void;
 }
 
 export interface Scheduler {
@@ -50,9 +52,14 @@ export class DonationFormModel implements DonationForm {
     message: 'Loading secure donation form…',
     messageKind: 'status',
   };
+  private fieldsReady?: Promise<void>;
+  private resetting?: Promise<void>;
   private cancelTimer?: () => void;
+  private stopListening?: () => void;
   private pollCount = 0;
+  private observedId: string | null = null;
   private disposed = false;
+  private readonly polling = new Set<string>();
   private readonly authenticatedSecrets = new Set<string>();
 
   constructor(
@@ -65,28 +72,14 @@ export class DonationFormModel implements DonationForm {
   ) {}
 
   async start(): Promise<void> {
-    try {
-      await this.cards.initialize();
-      const id = this.identity.read();
-      if (id) {
-        this.update({
-          ready: true,
-          busy: true,
-          message: 'Checking your donation…',
-        });
-        await this.poll(id);
-      } else this.update({ ready: true, busy: false, message: '' });
-    } catch {
-      this.update({
-        busy: true,
-        message: 'Donation form unavailable. Reload to try again.',
-        messageKind: 'alert',
-      });
-    }
+    this.stopListening = this.identity.listen(() => {
+      void this.synchronize(true);
+    });
+    await this.synchronize();
   }
 
   setAmount(amount: string): void {
-    if (this.state.busy) return;
+    if (this.state.busy || !this.state.ready) return;
     this.update({ amount });
     try {
       this.cards.setAmount(this.parseAmount(amount));
@@ -106,54 +99,140 @@ export class DonationFormModel implements DonationForm {
       });
       return;
     }
-    const existing = this.identity.read();
-    if (existing) {
-      this.update({
-        busy: true,
-        message: 'Checking your donation…',
-        messageKind: 'status',
-      });
-      await this.poll(existing);
-      return;
-    }
-    const id = this.newId();
-    this.pollCount = 0;
     this.update({
       busy: true,
       message: 'Processing your donation…',
       messageKind: 'status',
     });
-    this.identity.write(id);
-    let confirmationTokenId: string;
+    let id: string | null = null;
+    let result: DonationResponseDto | undefined;
+    let existing = false;
     try {
-      confirmationTokenId = await this.cards.token();
+      const acquired = await this.identity.lock(async () => {
+        id = this.identity.read();
+        if (id) {
+          existing = true;
+          return;
+        }
+        id = this.newId();
+        this.observedId = id;
+        this.pollCount = 0;
+        this.identity.write(id);
+        let confirmationTokenId: string;
+        try {
+          confirmationTokenId = await this.cards.token();
+        } catch {
+          this.identity.clear(id);
+          this.observedId = null;
+          this.update({
+            busy: false,
+            message: 'Check your card details and try again.',
+            messageKind: 'alert',
+          });
+          return;
+        }
+        try {
+          result = await this.api.submit({
+            donationId: id,
+            amountCents,
+            confirmationTokenId,
+          });
+        } catch {
+          this.schedule(id);
+        }
+      }, true);
+      if (!acquired || existing) await this.synchronize(true);
+      else if (id && result) await this.apply(id, result);
     } catch {
-      this.identity.clear(id);
-      this.update({
-        busy: false,
-        message: 'Check your card details and try again.',
-        messageKind: 'alert',
-      });
-      return;
-    }
-    try {
-      await this.apply(
-        id,
-        await this.api.submit({
-          donationId: id,
-          amountCents,
-          confirmationTokenId,
-        }),
-      );
-    } catch {
-      this.schedule(id);
+      this.unavailable();
     }
   }
 
   dispose(): void {
     this.disposed = true;
     this.cancelTimer?.();
+    this.stopListening?.();
     this.cards.destroy();
+  }
+
+  private async synchronize(reset = false): Promise<void> {
+    if (this.disposed) return;
+    let id: string | null = null;
+    let changed = false;
+    try {
+      await this.identity.lock(async () => {
+        id = this.identity.read();
+        changed = id !== this.observedId;
+        if (changed) {
+          this.cancelTimer?.();
+          this.pollCount = 0;
+          this.observedId = id;
+          this.authenticatedSecrets.clear();
+        }
+        if (id)
+          this.update({
+            busy: true,
+            amount: changed || reset ? '' : this.state.amount,
+            message: 'Checking your donation…',
+            messageKind: 'status',
+          });
+        else if (changed || reset)
+          this.update({
+            busy: true,
+            amount: '',
+            message: '',
+            messageKind: 'status',
+          });
+      });
+      if (this.disposed) return;
+      if (id) await this.poll(id);
+      else await this.readyForm(changed || reset);
+    } catch {
+      this.unavailable();
+    }
+  }
+
+  private ensureFields(): Promise<void> {
+    if (!this.fieldsReady) {
+      this.fieldsReady = (async () => {
+        await this.cards.initialize();
+        this.update({ ready: true });
+      })().catch((error: unknown) => {
+        this.fieldsReady = undefined;
+        throw error;
+      });
+    }
+    return this.fieldsReady;
+  }
+
+  private async readyForm(reset: boolean): Promise<void> {
+    const alreadyInitialized = this.state.ready;
+    try {
+      await this.ensureFields();
+      if (reset && alreadyInitialized && !this.resetting)
+        this.resetting = this.cards.reset().finally(() => {
+          this.resetting = undefined;
+        });
+      await this.resetting;
+    } catch {
+      this.fieldsReady = undefined;
+      this.update({
+        ready: false,
+        busy: true,
+        message:
+          `${this.state.message} Could not load a new form. Reload to try again.`.trim(),
+        messageKind: 'alert',
+      });
+      return;
+    }
+    await this.identity.lock(async () => {
+      if (!this.identity.read())
+        this.update({
+          ready: true,
+          busy: false,
+          message: reset ? this.state.message : '',
+        });
+    });
   }
 
   private parseAmount(value: string): number {
@@ -166,11 +245,22 @@ export class DonationFormModel implements DonationForm {
   }
 
   private async poll(id: string): Promise<void> {
-    if (!this.current(id)) return;
+    if (!this.current(id) || this.polling.has(id)) return;
+    this.cancelTimer?.();
+    this.polling.add(id);
+    let result: DonationResponseDto | 'missing';
     try {
-      await this.apply(id, await this.api.status(id));
+      result = await this.api.status(id);
     } catch {
+      this.polling.delete(id);
       this.schedule(id);
+      return;
+    }
+    this.polling.delete(id);
+    try {
+      await this.apply(id, result);
+    } catch {
+      this.unavailable();
     }
   }
 
@@ -178,41 +268,38 @@ export class DonationFormModel implements DonationForm {
     id: string,
     result: DonationResponseDto | 'missing',
   ): Promise<void> {
-    if (!this.current(id)) return;
-    if (
+    let accepted = false;
+    const terminal =
       result === 'missing' ||
       result.status === 'succeeded' ||
-      result.status === 'declined'
-    ) {
-      this.cancelTimer?.();
-      this.identity.clear(id);
-      this.update({
-        amount: '',
-        busy: true,
-        message:
-          result === 'missing'
-            ? ''
-            : result.status === 'succeeded'
-              ? 'Thank you. Your donation succeeded.'
-              : 'Your card was declined. Please try another card.',
-        messageKind:
-          result !== 'missing' && result.status === 'declined'
-            ? 'alert'
-            : 'status',
-      });
-      try {
-        await this.cards.reset();
-      } catch {
+      result.status === 'declined';
+    await this.identity.lock(async () => {
+      if (!this.current(id)) return;
+      accepted = true;
+      if (terminal) {
+        this.cancelTimer?.();
+        this.identity.clear(id);
+        this.observedId = null;
+        this.authenticatedSecrets.clear();
         this.update({
-          ready: false,
+          amount: '',
           busy: true,
           message:
-            `${this.state.message} Could not load a new form. Reload to try again.`.trim(),
-          messageKind: 'alert',
+            result === 'missing'
+              ? ''
+              : result.status === 'succeeded'
+                ? 'Thank you. Your donation succeeded.'
+                : 'Your card was declined. Please try another card.',
+          messageKind:
+            result !== 'missing' && result.status === 'declined'
+              ? 'alert'
+              : 'status',
         });
-        return;
       }
-      if (!this.identity.read()) this.update({ busy: false });
+    });
+    if (!accepted) return;
+    if (terminal) {
+      await this.readyForm(true);
       return;
     }
     if (
@@ -220,13 +307,18 @@ export class DonationFormModel implements DonationForm {
       !this.authenticatedSecrets.has(result.nextAction.clientSecret)
     ) {
       this.authenticatedSecrets.add(result.nextAction.clientSecret);
-      try {
-        await this.cards.authenticate(result.nextAction.clientSecret);
-      } catch {}
-      if (this.current(id)) await this.poll(id);
-      return;
+      void this.authenticate(id, result.nextAction.clientSecret);
     }
     this.schedule(id);
+  }
+
+  private async authenticate(id: string, secret: string): Promise<void> {
+    try {
+      await this.ensureFields();
+      if (this.current(id)) await this.cards.authenticate(secret);
+    } catch {
+      this.authenticatedSecrets.delete(secret);
+    }
   }
 
   private schedule(id: string): void {
@@ -240,6 +332,15 @@ export class DonationFormModel implements DonationForm {
 
   private current(id: string): boolean {
     return !this.disposed && this.identity.read() === id;
+  }
+
+  private unavailable(): void {
+    this.update({
+      busy: true,
+      ready: false,
+      message: 'Donation form unavailable. Reload to try again.',
+      messageKind: 'alert',
+    });
   }
 
   private update(change: Partial<DonationFormState>): void {

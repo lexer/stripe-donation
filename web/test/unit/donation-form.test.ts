@@ -121,8 +121,8 @@ test('hosted validation errors before submission allow correcting the current fo
   expect(api.submissions).toEqual([]);
 });
 
-test('authentication is followed by an authoritative status lookup', async () => {
-  const { form, api, cards } = fixture();
+test('authentication is reconciled by a scheduled authoritative status lookup', async () => {
+  const { form, api, cards, scheduler } = fixture();
   api.submitResult = async (value) => ({
     donationId: value.donationId,
     status: 'requires_action',
@@ -132,7 +132,10 @@ test('authentication is followed by an authoritative status lookup', async () =>
   await form.start();
   form.setAmount('1');
   await form.submit();
+  await settle();
   expect(cards.authentications).toBe(1);
+  scheduler.next();
+  await settle();
   expect(api.lookups).toEqual(['id-1']);
   expect(form.state.message).toContain('succeeded');
 });
