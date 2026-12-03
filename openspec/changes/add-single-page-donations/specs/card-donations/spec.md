@@ -226,7 +226,7 @@ The server SHALL validate the matching payment ID, amount, USD currency, metadat
 - **THEN** it is rejected without changing the donation to an unverified outcome
 
 ### Requirement: Persist transaction bookkeeping without customer or browser profiles
-The backend SHALL retain only donation IDs, necessary payment references, immutable amounts, safe states/error codes, timestamps, and retired IDs. It SHALL NOT store browser sessions or associations, customer profiles, names, emails, addresses, card details, or full provider payloads. Status responses SHALL expose only the minimal recovery data and necessary next actions.
+The backend SHALL retain only donation IDs, necessary payment references, immutable amounts, safe states/error codes, and retired IDs. It SHALL NOT store browser sessions or associations, customer profiles, names, emails, addresses, card details, or full provider payloads. Status responses SHALL expose only the minimal recovery data and necessary next actions.
 
 #### Scenario: Process a payment or status lookup
 - **WHEN** a donation or retired ID is stored
@@ -234,7 +234,7 @@ The backend SHALL retain only donation IDs, necessary payment references, immuta
 - **AND** no Stripe Customer or future-use card configuration is created
 
 ### Requirement: Request validation belongs to domain objects
-The transport SHALL accept shared typed request DTOs and delegate donation validation to domain objects. Domain validation failures SHALL throw a standard domain validation exception mapped to a 422 response with statusCode, error, and message fields. Controllers SHALL only map transport data. No origin-validation policy or injected clock SHALL be required.
+The transport SHALL accept shared typed request DTOs and delegate donation validation to domain objects. Domain validation failures SHALL throw a standard domain validation exception mapped to a 422 response with statusCode, error, and message fields. All unsuccessful HTTP responses SHALL use the shared ApiErrorDto with statusCode, error, and message fields; message SHALL be a string or an array of validation messages. Separate donation-specific and validation-specific error DTOs SHALL NOT be used. Controllers SHALL only map transport data. No origin-validation policy or injected clock SHALL be required.
 
 #### Scenario: Invalid request data
 - **WHEN** a submission contains invalid amount, identity, token, shape, or unsupported fields

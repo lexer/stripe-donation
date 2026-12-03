@@ -13,6 +13,7 @@ export class FakeStripePaymentGateway implements StripePaymentGateway {
   unavailable = false;
   beforeCreate?: () => Promise<void>;
   beforeConfirm?: (paymentId: string) => Promise<void>;
+  beforeRetrieve?: () => Promise<void>;
 
   async create(
     donationId: string,
@@ -66,6 +67,7 @@ export class FakeStripePaymentGateway implements StripePaymentGateway {
     if (this.unavailable) throw new Error('Provider unavailable');
     const payment = this.payments.get(paymentId);
     if (!payment) throw new Error('Unknown payment');
+    await this.beforeRetrieve?.();
     return payment;
   }
 }

@@ -84,3 +84,16 @@ Ordinary startup uses the real Stripe adapter. API E2E constructs the applicatio
 with a handwritten gateway fake and real PostgreSQL. Each case sends one HTTP
 request, with prerequisites prepared separately. Public fields cannot select
 fake payments.
+
+`POST /api/donations/:id/status` returns the latest state, retires an absent ID
+before a typed 404/missing response, or immediately resumes stored pending
+work. Existing payment IDs are retrieved before confirmation. Concurrent
+recovery calls reuse the same Stripe keys; provider in-progress conflicts
+stay pending for another poll. Conditional writes preserve terminal outcomes
+and bound payment IDs, without recovery claims, leases, or an injected clock.
+
+No worker or webhook is needed. Recovery has no phase, timestamps, age guard,
+or injected clock. A payment ID is bound atomically before confirmation.
+If Stripe prunes a creation key, a retried unknown creation can leave an
+unconfirmed, uncharged orphan; only the bound payment can be confirmed.
+Keep historical terminal and retired identities during rollbacks.

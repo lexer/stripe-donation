@@ -14,6 +14,7 @@ export interface DonationResult {
 
 export interface DonationOperations {
   submit(submission: DonationSubmissionDto): Promise<DonationResult>;
+  status(id: string): Promise<DonationResult>;
 }
 
 export class DonationService implements DonationOperations {
@@ -36,6 +37,21 @@ export class DonationService implements DonationOperations {
         : { donation: existing };
     }
     return this.advance(donation);
+  }
+
+  async status(id: string): Promise<DonationResult> {
+    const retired = Donation.retired(id.toLowerCase());
+    let donation = await this.store.find(retired.id);
+    if (!donation) {
+      try {
+        await this.store.create(retired);
+        return { donation: retired };
+      } catch (error) {
+        if (!(error instanceof DonationAlreadyExists)) throw error;
+      }
+      donation = (await this.current(retired.id)).donation;
+    }
+    return donation.terminal ? { donation } : this.advance(donation);
   }
 
   private async replayAuthentication(

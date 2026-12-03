@@ -157,7 +157,7 @@ Use framework-independent DTOs in `shared/`, typed input DTOs, domain validation
 | `POST /api/donations` | Submit UUID, integer amount, and ConfirmationToken reference; reserve once, replay existing results, reject changed data or retired IDs. |
 | `POST /api/donations/:id/status` | Resolve latest state; retire genuinely absent IDs before returning missing; reconcile existing payments or resume committed unfinished payment work. |
 
-Use successful responses for known business outcomes, including decline DTOs; 202 for unresolved records; 404 plus a typed application code for definitive missing status; 410 for submitting a retired ID; 409 for altered submission data; and 422 for invalid input. A proxy 404, generic error, or network failure cannot be mistaken for the application's authoritative missing response.
+Use successful responses for known business outcomes, including decline DTOs; 202 for unresolved records; 404 with the standard API error body and the exact application message for definitive missing status; 410 for submitting a retired ID; 409 for altered submission data; and 422 for invalid input. All unsuccessful HTTP responses share ApiErrorDto with statusCode, error, and message (a string or a validation-message array). A proxy 404, generic error, or network failure cannot be mistaken for the application's authoritative missing response.
 
 ### 8. Keep single-request fake API tests and real sandbox UI tests
 

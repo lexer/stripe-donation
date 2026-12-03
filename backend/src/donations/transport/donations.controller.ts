@@ -3,6 +3,7 @@ import {
   Controller,
   Header,
   Inject,
+  Param,
   Post,
   Res,
   UseFilters,
@@ -49,5 +50,14 @@ export class DonationsController {
         : {}),
       ...(donation.errorCode ? { errorCode: donation.errorCode } : {}),
     };
+  }
+
+  @Post(':id/status')
+  @Header('Cache-Control', 'no-store')
+  async status(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<DonationResponseDto> {
+    return this.present(await this.service.status(id), response);
   }
 }
