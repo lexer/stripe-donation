@@ -65,3 +65,22 @@ The schema contains primary-key/payment-ID uniqueness constraints and basic
 column types. Store operations are create, update, and find. Create throws a
 typed duplicate-ID exception; the caller then reads the existing record in a
 separate statement without overwriting immutable parameters.
+
+## Donation API
+
+`GET /api/donations/config` returns the publishable key and USD limits.
+`POST /api/donations` accepts the shared DonationSubmissionDto: donationId,
+amountCents, and confirmationTokenId. Domain objects validate incoming data and
+throw DomainValidationException. An exception filter maps it to Nest's standard
+422 response with statusCode, error, and message fields. Controllers only map
+transport data. No origin check or injected clock is needed.
+
+A synchronous success or decline returns 200; unresolved work returns 202.
+Altered immutable data returns 409 and a retired ID returns 410. Responses are
+no-store and set no session cookies. Authentication replays retrieve the existing
+payment's action secret without creating or confirming another payment.
+
+Ordinary startup uses the real Stripe adapter. API E2E constructs the application
+with a handwritten gateway fake and real PostgreSQL. Each case sends one HTTP
+request, with prerequisites prepared separately. Public fields cannot select
+fake payments.

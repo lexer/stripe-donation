@@ -1,4 +1,5 @@
 import type { DonationSubmissionDto } from '../../../../shared/donations';
+import { DomainValidationException } from './domain-validation-exception';
 import type { PaymentSnapshot } from './payment-gateway';
 import { UsdAmount } from './usd-amount';
 
@@ -24,7 +25,7 @@ export class Donation {
         id,
       )
     )
-      throw new Error('Invalid donation ID.');
+      throw new DomainValidationException('Invalid donation ID.');
     if (
       ![
         'pending',
@@ -35,7 +36,7 @@ export class Donation {
         'retired_missing',
       ].includes(status)
     )
-      throw new Error('Invalid donation state.');
+      throw new DomainValidationException('Invalid donation state.');
     if (status === 'retired_missing') {
       if (
         amount !== null ||
@@ -43,35 +44,39 @@ export class Donation {
         paymentReference !== null ||
         errorCode !== null
       )
-        throw new Error('A retired donation contains only its identity.');
+        throw new DomainValidationException(
+          'A retired donation contains only its identity.',
+        );
     } else {
       if (
         !amount ||
         !tokenReference ||
         !/^ctoken_[a-zA-Z0-9_]{1,200}$/.test(tokenReference)
       )
-        throw new Error(
+        throw new DomainValidationException(
           'Submitted donations require immutable payment parameters.',
         );
       if (
         paymentReference !== null &&
         !/^pi_[a-zA-Z0-9_-]{1,200}$/.test(paymentReference)
       )
-        throw new Error('Invalid payment reference.');
+        throw new DomainValidationException('Invalid payment reference.');
       if (status !== 'pending' && !paymentReference)
-        throw new Error('Payment progress requires a payment reference.');
+        throw new DomainValidationException(
+          'Payment progress requires a payment reference.',
+        );
     }
     if (
       errorCode !== null &&
       (status !== 'declined' || !/^[a-z_]{1,80}$/.test(errorCode))
     )
-      throw new Error('Invalid safe payment error.');
+      throw new DomainValidationException('Invalid safe payment error.');
     Object.freeze(this);
   }
 
   static submitted(input: unknown): Donation {
     if (typeof input !== 'object' || input === null || Array.isArray(input))
-      throw new Error('Invalid donation submission.');
+      throw new DomainValidationException('Invalid donation submission.');
     const submission = input as Record<string, unknown>;
     if (
       Object.keys(submission).sort().join(',') !==
@@ -80,7 +85,7 @@ export class Donation {
       typeof submission.amountCents !== 'number' ||
       typeof submission.confirmationTokenId !== 'string'
     )
-      throw new Error('Invalid donation submission.');
+      throw new DomainValidationException('Invalid donation submission.');
     return new Donation(
       submission.donationId.toLowerCase(),
       new UsdAmount(submission.amountCents),
@@ -113,13 +118,13 @@ export class Donation {
       proposed.amount?.cents !== this.amount?.cents ||
       proposed.tokenReference !== this.tokenReference
     )
-      throw new Error('Donation parameters cannot change.');
+      throw new DomainValidationException('Donation parameters cannot change.');
     if (this.terminal) return this;
     if (
       this.paymentReference &&
       this.paymentReference !== proposed.paymentReference
     )
-      throw new Error('Payment reference cannot change.');
+      throw new DomainValidationException('Payment reference cannot change.');
     return proposed;
   }
 
@@ -161,6 +166,8 @@ export class Donation {
       !payment.id.startsWith('pi_') ||
       (this.paymentReference !== null && this.paymentReference !== payment.id)
     )
-      throw new Error('Payment does not match the reserved donation.');
+      throw new DomainValidationException(
+        'Payment does not match the reserved donation.',
+      );
   }
 }

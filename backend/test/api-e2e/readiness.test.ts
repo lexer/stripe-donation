@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import type { ApiErrorDto } from '../../../shared/api-error';
 import { requestBackend } from './request-backend';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -17,9 +18,11 @@ test('returns 503 when PostgreSQL rejects the connection', async () => {
   unavailableDatabase.username = 'missing_readiness_test_role';
   const response = await requestBackend(unavailableDatabase.href, '/readyz');
   expect(response.status).toBe(503);
-  expect(await response.json()).toMatchObject({
+  expect(await response.json()).toEqual({
+    statusCode: 503,
+    error: 'Service Unavailable',
     message: 'Database unavailable',
-  });
+  } satisfies ApiErrorDto);
 });
 
 test('does not expose readiness as a POST endpoint', async () => {

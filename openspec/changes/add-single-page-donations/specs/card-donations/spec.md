@@ -232,3 +232,16 @@ The backend SHALL retain only donation IDs, necessary payment references, immuta
 - **WHEN** a donation or retired ID is stored
 - **THEN** it contains transaction bookkeeping without customer or browser identity
 - **AND** no Stripe Customer or future-use card configuration is created
+
+### Requirement: Request validation belongs to domain objects
+The transport SHALL accept shared typed request DTOs and delegate donation validation to domain objects. Domain validation failures SHALL throw a standard domain validation exception mapped to a 422 response with statusCode, error, and message fields. Controllers SHALL only map transport data. No origin-validation policy or injected clock SHALL be required.
+
+#### Scenario: Invalid request data
+- **WHEN** a submission contains invalid amount, identity, token, shape, or unsupported fields
+- **THEN** domain validation rejects it before persistence or Stripe calls
+- **AND** the API returns the standardized validation response
+
+#### Scenario: Authentication submission response is lost
+- **WHEN** an identical submission replays a donation requiring bank authentication
+- **THEN** the backend retrieves its existing payment and returns the necessary action secret
+- **AND** it does not create or confirm another payment

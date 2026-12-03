@@ -149,7 +149,7 @@ Declined IDs cannot be reconfirmed. Success never regresses, and an API response
 
 ### 7. Define three small shared HTTP contracts
 
-Use framework-independent DTOs in `shared/`, runtime input validation, safe provider mapping, no-store responses, and same-origin handling. No session bootstrap, cookies, generation fields, browser ownership lookup, or separate attempt resources are required.
+Use framework-independent DTOs in `shared/`, typed input DTOs, domain validation exceptions, safe provider mapping, and no-store responses. No session bootstrap, cookies, generation fields, browser ownership lookup, or separate attempt resources are required.
 
 | Endpoint | Contract |
 | --- | --- |
