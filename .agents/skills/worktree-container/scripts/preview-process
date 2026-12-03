@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state=/tmp/openstandard-preview
+mkdir -p "$state"
+pidfile=$state/pid
+
+running() {
+  [[ -r $pidfile ]] || return 1
+  read -r pid < "$pidfile"
+  [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/cmdline ]] || return 1
+  [[ $(tr '\0' ' ' < "/proc/$pid/cmdline") == "bash $0 run " ]]
+}
+
+case "${1:-}" in
+  running) running ;;
+  logs)
+    for log in "$state/backend.log" "$state/frontend.log"; do
+      if [[ -f $log ]]; then tail -40 "$log"; fi
+    done
+    ;;
+  stop)
+    if running; then
+      kill -TERM "$pid"
+      for ((attempt = 0; attempt < 10; attempt++)); do
+        if ! running; then exit 0; fi
+        sleep 1
+      done
+      echo 'Timed out stopping the preview processes.' >&2
+      exit 1
+    fi
+    ;;
+  run)
+    exec 9>"$state/lock"
+    flock -n 9 || exit 0
+    backend_pid=
+    frontend_pid=
+    cleanup() {
+      for child in "$backend_pid" "$frontend_pid"; do
+        if [[ -n $child ]]; then kill "$child" 2>/dev/null || true; fi
+      done
+      wait
+      if [[ -e $pidfile ]]; then unlink "$pidfile"; fi
+    }
+    trap cleanup EXIT
+    trap 'exit 0' TERM INT
+    node /workspace/backend/dist/main.js >"$state/backend.log" 2>&1 9>&- &
+    backend_pid=$!
+    (
+      cd /workspace/web
+      exec node node_modules/vite/bin/vite.js --host 0.0.0.0 --port 5173 --strictPort
+    ) >"$state/frontend.log" 2>&1 9>&- &
+    frontend_pid=$!
+    printf '%s\n' "$$" > "$pidfile"
+    wait -n "$backend_pid" "$frontend_pid"
+    ;;
+  *) exit 2 ;;
+esac

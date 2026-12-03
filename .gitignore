@@ -1,0 +1,102 @@
+# Dependencies and package manager caches
+node_modules/
+.npm/
+.pnpm-store/
+.pnp.*
+.yarn/*
+!.yarn/patches/
+!.yarn/plugins/
+!.yarn/releases/
+!.yarn/sdks/
+!.yarn/versions/
+
+# Compiled output and incremental build state
+dist/
+build/
+out/
+*.tsbuildinfo
+*.tgz
+
+# Bundler, task runner, and linter caches
+.cache/
+.vite/
+.vite-temp/
+.parcel-cache/
+.rpt2_cache/
+.turbo/
+.nx/cache/
+.nx/workspace-data/
+.eslintcache
+.stylelintcache
+.prettiercache
+vite.config.*.timestamp-*
+vitest.config.*.timestamp-*
+
+# Framework-generated output
+.next/
+.nuxt/
+.output/
+.svelte-kit/
+.astro/
+.angular/cache/
+.docusaurus/
+.vuepress/.cache/
+.vuepress/.temp/
+.vitepress/cache/
+.vitepress/dist/
+
+# Test coverage, browser artifacts, and mutation reports
+coverage/
+.nyc_output/
+.c8_output/
+.vitest/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.stryker-tmp/
+reports/mutation/
+
+# Local environment values; keep shareable templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+!.env.template
+!.env.*.template
+.envrc.local
+.direnv/
+
+# Logs and runtime state
+logs/
+*.log
+*.pid
+*.pid.lock
+
+# Local deployment state
+.vercel/
+.netlify/
+.wrangler/
+.serverless/
+
+# Editor state; allow shared VS Code configuration
+.idea/
+.history/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+*.swp
+*.swo
+*~
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep lockfiles, source (including declarations), and generated OpenAPI code tracked.

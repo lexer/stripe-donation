@@ -1,0 +1,26 @@
+{
+  "app_dev": {
+    "contributors": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "display_name": "Avery Example"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "display_name": "Robin Sample"
+      }
+    ]
+  },
+  "app_test": {
+    "contributors": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "display_name": "Iris Testwell"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "display_name": "Theo Fixture"
+      }
+    ]
+  }
+}

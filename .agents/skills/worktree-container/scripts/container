@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action=${1:-}
+case "$action" in
+  up|status|preview|preview-stop|reset-dev-db|down|purge) [[ $# == 1 ]] ;;
+  exec) [[ $# -ge 2 ]] ;;
+  *) echo 'Usage: container {up|status|preview|preview-stop|reset-dev-db|down|purge|exec COMMAND...}' >&2; exit 2 ;;
+esac
+
+root=$(git rev-parse --show-toplevel)
+WORKTREE_ROOT=$(cd "$root" && pwd -P)
+export WORKTREE_ROOT
+digest=$(printf '%s' "$WORKTREE_ROOT" | shasum -a 256)
+project="openstandard-${digest:0:24}"
+compose=(docker compose --project-directory "$WORKTREE_ROOT/.devcontainer" --project-name "$project" --file "$WORKTREE_ROOT/.devcontainer/compose.yaml")
+
+for resource in container network volume; do
+  args=(ls --quiet --filter "label=com.docker.compose.project=$project")
+  if [[ $resource == container ]]; then args+=(--all); fi
+  ids=$(docker "$resource" "${args[@]}")
+  if [[ $resource == volume ]]; then
+    label_format='{{index .Labels "dev.worktree.root"}}'
+  elif [[ $resource == network ]]; then
+    label_format='{{index .Labels "dev.worktree.root"}}'
+  else
+    label_format='{{index .Config.Labels "dev.worktree.root"}}'
+  fi
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    owner=$(docker "$resource" inspect --format "$label_format" "$id")
+    if [[ $owner != "$WORKTREE_ROOT" ]]; then
+      echo "Ownership mismatch for $resource $id in $project" >&2
+      exit 1
+    fi
+  done <<< "$ids"
+done
+
+preview_process=/workspace/.agents/skills/worktree-container/scripts/preview-process
+case "$action" in
+  preview)
+    "${compose[@]}" up --build --detach --wait
+    if ! "${compose[@]}" exec -T dev bash "$preview_process" running; then
+      "${compose[@]}" exec -T dev sh -ec '
+        pnpm --dir /workspace/backend install --frozen-lockfile
+        pnpm --dir /workspace/web install --frozen-lockfile
+        pnpm --dir /workspace/backend build
+      '
+      "${compose[@]}" exec -d dev bash "$preview_process" run
+    fi
+
+    backend_url="http://$("${compose[@]}" port dev 3000)/readyz"
+    frontend_url="http://$("${compose[@]}" port dev 5173)/"
+    for ((attempt = 0; attempt < 30; attempt++)); do
+      if "${compose[@]}" exec -T dev bash "$preview_process" running &&
+        curl --fail --silent --max-time 2 "$backend_url" >/dev/null &&
+        curl --fail --silent --max-time 2 "$frontend_url" >/dev/null; then
+        printf 'Frontend: %s\nBackend:  %s\n' "$frontend_url" "$backend_url"
+        exit 0
+      fi
+      sleep 1
+    done
+    echo 'The preview did not become ready. Check the app logs:' >&2
+    "${compose[@]}" exec -T dev bash "$preview_process" logs
+    exit 1
+    ;;
+  preview-stop)
+    if [[ -n $("${compose[@]}" ps --status running --quiet dev) ]]; then
+      "${compose[@]}" exec -T dev bash "$preview_process" stop
+    fi
+    ;;
+  up) "${compose[@]}" up --build --detach --wait ;;
+  reset-dev-db)
+    "${compose[@]}" up --build --detach --wait
+    "${compose[@]}" exec -T dev pnpm --dir /workspace/backend install --frozen-lockfile
+    "${compose[@]}" exec -T dev bash /workspace/backend/scripts/reset-database dev
+    ;;
+  status) "${compose[@]}" ps --all ;;
+  down) "${compose[@]}" down ;;
+  purge) "${compose[@]}" down --volumes ;;
+  exec) shift; "${compose[@]}" exec -T dev "$@" ;;
+esac

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+target=${1:-all}
+case "$target" in
+  all|backend|frontend) ;;
+  *) echo 'Usage: verify-database-suites [backend|frontend]' >&2; exit 2 ;;
+esac
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+exec 9>/tmp/openstandard-test-db.lock
+if ! flock -n 9; then
+  echo 'Another verification run is using this worktree test database.' >&2
+  exit 1
+fi
+
+export DATABASE_URL="${TEST_DATABASE_URL:?TEST_DATABASE_URL is required}"
+bash scripts/reset-database test
+
+if [[ $target != frontend ]]; then
+  pnpm test:database
+  pnpm test:api-e2e
+fi
+
+if [[ $target != backend ]]; then
+  pnpm --dir ../web test:ui-e2e
+fi

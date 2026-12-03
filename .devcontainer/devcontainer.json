@@ -1,0 +1,8 @@
+{
+  "name": "Worktree development",
+  "dockerComposeFile": "compose.yaml",
+  "service": "dev",
+  "workspaceFolder": "/workspace",
+  "overrideCommand": false,
+  "shutdownAction": "none"
+}

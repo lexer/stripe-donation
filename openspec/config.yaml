@@ -1,0 +1,39 @@
+schema: spec-driven
+
+# Put project constraints that cannot be inferred from code in context when the
+# downstream project is defined. Do not put a sample product specification here.
+context: |
+  Use Mermaid fenced code blocks whenever a diagram is needed.
+
+rules:
+  proposal:
+    - Keep every proposal to the smallest change that satisfies the initial
+      requirements. Include edge cases only when those requirements call for them.
+    - Open the proposal PR before implementation as the first layer of the
+      GitHub stack in AGENTS.md.
+  design:
+    - Use diagrams to clarify component boundaries, interactions, data
+      relationships, or state transitions relevant to the change.
+    - Choose the diagram type that best explains the design. Prefer
+      flowcharts for structure, sequence diagrams for interactions,
+      state diagrams for lifecycles, and ER diagrams for data relationships.
+    - Keep each diagram focused on one concern. Show relevant external
+      systems and label relationships, messages, and transitions clearly.
+    - Distinguish existing elements from proposed changes when both appear.
+    - Keep diagrams consistent with the written design and specs. Explain
+      decisions, alternatives, and tradeoffs in accompanying prose.
+    - Update affected diagrams whenever the design changes.
+  tasks:
+    - Order tasks by dependency and make each independently verifiable.
+    - Keep behavior, regression tests, and API contract edits in the same task.
+    - Prefer one atomic PR per task in the same stack. Explain groupings or splits.
+operations:
+  apply:
+    guidance:
+      - Add each implementation PR to the proposal's GitHub stack as it is
+        ready, following AGENTS.md.
+      - Complete a task only after its acceptance checks pass on its branch.
+  archive:
+    guidance:
+      - Link the archive PR as the last layer of the same GitHub stack,
+        following AGENTS.md.

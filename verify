@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+container=.agents/skills/worktree-container/scripts/container
+
+target=${1:-all}
+case "$target" in
+  all) apps=(backend web) ;;
+  backend) apps=(backend) ;;
+  frontend) apps=(web) ;;
+  *) echo 'Usage: ./verify [backend|frontend]' >&2; exit 2 ;;
+esac
+
+run_pnpm() {
+  local app=$1
+  shift
+  "$container" exec pnpm --dir "/workspace/$app" "$@"
+}
+
+"$container" up
+run_pnpm backend install --frozen-lockfile
+if [[ $target != backend ]]; then run_pnpm web install --frozen-lockfile; fi
+for app in "${apps[@]}"; do run_pnpm "$app" lint; done
+run_pnpm backend build
+if [[ $target != backend ]]; then run_pnpm web build; fi
+for app in "${apps[@]}"; do
+  "$container" exec env -u DATABASE_URL -u TEST_DATABASE_URL \
+    pnpm --dir "/workspace/$app" test:unit
+done
+
+if [[ $target != backend ]]; then
+  run_pnpm web exec playwright install --with-deps chromium
+fi
+
+"$container" exec bash /workspace/backend/scripts/verify-database-suites "$target"

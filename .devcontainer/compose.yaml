@@ -1,0 +1,35 @@
+services:
+  dev:
+    build: .
+    working_dir: /workspace
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: local-dev
+      POSTGRES_DB: app_dev
+      DATABASE_URL: postgres://app:local-dev@127.0.0.1:5432/app_dev
+      TEST_DATABASE_URL: postgres://app:local-dev@127.0.0.1:5432/app_test
+    ports:
+      - target: 3000
+        published: "0"
+        host_ip: 127.0.0.1
+      - target: 5173
+        published: "0"
+        host_ip: 127.0.0.1
+    volumes:
+      - "${WORKTREE_ROOT:?Run the worktree-container helper}:/workspace"
+      - postgres:/var/lib/postgresql/data
+    labels:
+      dev.worktree.root: "${WORKTREE_ROOT}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+networks:
+  default:
+    labels:
+      dev.worktree.root: "${WORKTREE_ROOT}"
+volumes:
+  postgres:
+    labels:
+      dev.worktree.root: "${WORKTREE_ROOT}"
