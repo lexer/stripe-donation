@@ -152,7 +152,7 @@ After input validation, submission SHALL atomically attempt to insert the donati
 - **AND** the browser retains the ID for authoritative status recovery
 
 ### Requirement: Status recovery resumes committed pending payments
-A committed pending donation SHALL retain its immutable amount, Stripe token reference, and operation phase. Status requests SHALL resume unfinished work with the original Stripe keys and existing payment reference, without processing claims or leases. Conditional writes SHALL preserve terminal outcomes and the bound payment ID. Recovery SHALL NOT create a replacement payment or reconfirm a terminal donation.
+A committed pending donation SHALL retain its immutable amount, Stripe token reference, payment reference, and status. Status requests SHALL resume unfinished work with the original Stripe keys and existing payment reference, without processing claims or leases. Conditional writes SHALL preserve terminal outcomes and the bound payment ID. Recovery SHALL NOT replace a bound payment or reconfirm a terminal donation.
 
 #### Scenario: Concurrent recovery
 - **WHEN** concurrent status requests reach Stripe with the same operation key
@@ -185,9 +185,10 @@ The backend SHALL retain immutable donation records, use stable operation-specif
 - **THEN** the backend returns the existing decline and does not reconfirm that payment
 
 #### Scenario: Unknown creation outlives provider key retention
-- **WHEN** payment creation remains uncertain beyond the provider's safe replay window
-- **THEN** the backend does not blindly repeat creation with an aged-out key or allocate a replacement
-- **AND** recovery continues showing loading until the existing outcome is safely established
+- **WHEN** Stripe has pruned a creation key before an unknown creation is retried
+- **THEN** the backend still binds a payment ID atomically before confirmation
+- **AND** only the bound payment can be confirmed; an extra unconfirmed payment cannot charge
+- **AND** recovery needs no timestamp or age-based guard
 
 ### Requirement: A definitive missing response cannot be reversed by a delayed submission
 Status resolution and submission SHALL serialize by donation ID. A definitive missing response SHALL retire that ID so a later submission cannot charge. A reserved unresolved donation SHALL NOT be reported missing merely because it has no Stripe payment reference yet.

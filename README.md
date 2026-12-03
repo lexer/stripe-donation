@@ -42,3 +42,26 @@ fields and waits for a visible result. Its application server performs the
 real sandbox payment and owns cleanup. A blocked hosted interaction fails the
 test; there is no fake-provider fallback. Successful sandbox payment records
 remain tagged test history.
+
+## Donation persistence
+
+Donations use integer USD cents from 50 through 99,999,999, the provider limits
+for this card flow. Submitted amount and ConfirmationToken reference never
+change. PostgreSQL reserves a UUID with a plain insert; conflicting
+requests catch a typed uniqueness exception and read the committed record in a
+separate statement. Payment IDs are
+unique. A status lookup for an absent UUID retires it permanently, preventing
+a delayed submission from charging after the browser resets.
+
+Payment references are saved before confirmation. Successful and declined
+records are terminal and retained, as are ID-only missing markers. Stable
+Stripe keys deduplicate concurrent calls. Atomic binding before confirmation
+ensures only the persisted payment can be charged, including after a provider
+key expires. Extra unconfirmed, uncharged payments can remain as orphans. No processing lease, operation phase, timestamp, or clock is needed.
+There are no browser-session or webhook-event tables.
+
+The donation model owns properties and validates amounts and state invariants.
+The schema contains primary-key/payment-ID uniqueness constraints and basic
+column types. Store operations are create, update, and find. Create throws a
+typed duplicate-ID exception; the caller then reads the existing record in a
+separate statement without overwriting immutable parameters.

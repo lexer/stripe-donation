@@ -73,7 +73,7 @@ Mount Stripe's real Payment Element through framework-independent Stripe.js in S
 
 On Donate, validate the fields, coordinate localStorage, save a new UUID, and obtain a ConfirmationToken through Stripe.js. Send the UUID, amount, and token reference to NestJS. Keep that request body only in memory for transport retries. The backend reserves the immutable donation, creates an unconfirmed PaymentIntent with `donation:<uuid>:create`, persists its payment ID, and confirms it with `donation:<uuid>:confirm`. Stripe.js handles required bank authentication. On reload, recover using the server's references and operation state, without creating another payment.
 
-Separate creation from confirmation so the payment reference is durable before any charge. Stable keys and one PaymentIntent per donation protect retries. Server confirmation lets fake Stripe exercise the submission response in API tests. PaymentIntents fit this controlled lifecycle without introducing a broader checkout flow.
+Separate creation from confirmation so the payment reference is durable before any charge. Stable keys and one bound PaymentIntent per donation protect retries. Server confirmation lets fake Stripe exercise the submission response in API tests. PaymentIntents fit this controlled lifecycle without introducing a broader checkout flow.
 
 ```mermaid
 sequenceDiagram
@@ -127,24 +127,21 @@ erDiagram
         string confirmation_token_reference
         string stripe_payment_id UK
         string status
-        string operation_phase
         string safe_error_code
-        timestamp creation_started_at
-        timestamp updated_at
     }
 ```
 
-The retired state has no amount, token, or provider reference; domain models validate submitted fields and all state invariants. The database enforces unique donation/payment IDs. Expose create, update, and find store methods; create throws a typed duplicate-ID exception on a uniqueness conflict. The service then reads the existing donation in a separate statement. Keep donation properties directly on the domain class. Conditional updates preserve terminal outcomes and the bound payment reference without processing claims or leases. There is no browser-session table, ownership field, active-browser index, or form generation.
+The retired state has no amount, token, or provider reference; domain models validate submitted fields and all state invariants. The database enforces unique donation/payment IDs. Expose create, update, and find store methods; create throws a typed duplicate-ID exception on a uniqueness conflict. The service then reads the existing donation in a separate statement. Keep donation properties directly on the domain class and suffix shared transport objects with Dto. Persist only donation identity, amount, currency, token/payment references, status, and safe error code; omit operation phases and timestamps. Conditional updates preserve terminal outcomes and the bound payment reference without processing claims or leases. There is no browser-session table, ownership field, active-browser index, or form generation.
 
 Do not persist customer data, card values/fingerprints, full Stripe objects, or unrelated provider data. A donation UUID is an unguessable lookup capability; return minimal state and only necessary next-action secrets, without claiming customer authentication or exposing donor history. Do not routinely log capability IDs, payment tokens, or secrets.
 
 ### 6. Reconcile without creating replacement payments
 
-Status polling is the recovery trigger after a backend restart. The committed row contains the immutable amount/token reference and operation phase. Status requests resume unfinished creation or confirmation immediately with the original Stripe keys. Concurrent requests may reach Stripe with those same keys; Stripe deduplicates them, and an in-progress provider conflict remains unresolved for a later poll. Conditional writes preserve terminal outcomes and the bound payment reference so stale results cannot replace a completed donation. There is no processing claim, lease, or recovery-owner token. Do not hold a database transaction across remote calls.
+Status polling is the recovery trigger after a backend restart. The committed row contains the immutable amount/token reference, payment reference, and status. Status requests resume unfinished creation or confirmation immediately with the original Stripe keys. Concurrent requests may reach Stripe with those same keys; Stripe deduplicates them, and an in-progress provider conflict remains unresolved for a later poll. Conditional writes preserve terminal outcomes and the bound payment reference so stale results cannot replace a completed donation. There is no processing claim, lease, or recovery-owner token. Do not hold a database transaction across remote calls.
 
 If the crash happened before Stripe creation, resume creation for that stored donation. If a payment reference exists, retrieve it first and resume only the unfinished operation. If Stripe already succeeded or declined, persist and return that outcome without reconfirming. No background recovery worker is planned: without an open browser polling or a later status request, committed pending work can wait until the donor returns. Local payment state can remain pending while polling is stopped, even if Stripe has already completed payment. A later status request reconciles it directly through the Stripe API.
 
-Commit the reservation before remote calls, commit the payment ID before confirmation, and reuse stored parameters and keys. If creation remains uncertain beyond Stripe's safe key-retention window, do not repeat creation with an aged-out key or allocate a replacement. Recover the existing reference through Stripe API reconciliation; an inconclusive search is not proof of absence. Otherwise retain unknown state and loading.
+Commit the reservation before remote calls, atomically bind the payment ID before confirmation, and reuse stored parameters and keys. There is no timestamp or age-based creation guard. Stripe can prune old idempotency keys; if an unknown creation is replayed after pruning, an extra unconfirmed, uncharged payment can remain. A payment is confirmed only after its ID wins the conditional database binding, and a bound ID is never replaced. This preserves one charge even when an old handler returns late. Construct provider operation keys inside the Stripe adapter rather than on the donation model.
 
 Submission responses and status recovery share one transition path. Use the authenticated Stripe SDK and check payment ID, donation metadata, amount, USD currency, and environment. Bind a recovered payment reference only to a matching submitted record, never to a retired ID. Apply outcomes conditionally so duplicate or stale API responses cannot regress a verified terminal outcome or replace the bound payment ID. No incoming payment event is needed to initiate, complete, or recover the flow.
 
