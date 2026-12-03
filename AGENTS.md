@@ -1,8 +1,7 @@
 # Agent instructions
 
-This repository is a reusable bootstrap template for new projects. Follow the
-tooling and verification requirements below. Keep it free of application-specific
-code.
+This repository implements a single-page USD card donation application using
+Stripe. Follow the tooling and verification requirements below.
 
 ## Repository layout
 

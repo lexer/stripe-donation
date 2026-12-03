@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stripe sandbox browser proof</title>
+  </head>
+  <body>
+    <main>
+      <h1>Stripe sandbox browser proof</h1>
+      <form id="proof-form">
+        <p>Sandbox donation: $1.00 USD</p>
+        <div id="payment-element"></div>
+        <button type="submit" disabled>Donate $1.00</button>
+      </form>
+      <p id="outcome" role="status" aria-live="polite">Loading card fields…</p>
+    </main>
+    <script type="module" src="./stripe-proof.ts"></script>
+  </body>
+</html>

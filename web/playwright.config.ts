@@ -6,6 +6,7 @@ const backendURL = `http://127.0.0.1:${backendPort}`;
 
 export default defineConfig({
   testDir: './test/ui-e2e',
+  testIgnore: 'stripe-browser-proof.test.ts',
   workers: 1,
   use: { baseURL, browserName: 'chromium' },
   webServer: [
