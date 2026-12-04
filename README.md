@@ -16,3 +16,17 @@ payment identity, and final-state protection.
 Use `.agents/skills/worktree-container/scripts/container up` for the isolated
 Node/PostgreSQL development container. Run `./verify-backend` for backend checks
 and `./verify` for all available suites in the container.
+
+## Storage
+
+PostgresDonationStore exposes create, update, and find. Create inserts first and
+throws DonationAlreadyExists on a duplicate ID. The caller reads the committed
+record separately. PostgreSQL enforces unique donation/payment IDs; domain
+models validate values. Submitted data never changes. Conditional writes bind
+one payment before confirmation and preserve terminal/retired identities.
+
+Database tests use real migrated PostgreSQL, including two parallel identical
+creates with one winner and one typed duplicate failure.
+API/database tests restore data in awaited teardown; UI
+scenarios clear all pre-existing donations before they start.
+Manual preview uses persistent app_dev; verification only recreates app_test.

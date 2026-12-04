@@ -10,7 +10,7 @@ Use one atomic PR per layer in a native GitHub stack: proposal, domain, storage,
 
 ## 2. Storage and database tests
 
-- [ ] 2.1 Add the donation migration, PostgresDonationStore create/update/find without changing domain models. Enforce donation/payment uniqueness, throw on duplicate creation, preserve immutable data, bind one payment atomically, and retain final/retired records. Test every DAO operation with real PostgreSQL, including two parallel same-ID creates with one success and one typed duplicate failure. Restore test data in awaited teardown and run verification.
+- [x] 2.1 Add the donation migration, PostgresDonationStore create/update/find without changing domain models. Enforce donation/payment uniqueness, throw on duplicate creation, preserve immutable data, bind one payment atomically, and retain final/retired records. Test every DAO operation with real PostgreSQL, including two parallel same-ID creates with one success and one typed duplicate failure. Restore test data in awaited teardown and run verification.
 
 ## 3. Complete backend APIs and critical API tests
 
