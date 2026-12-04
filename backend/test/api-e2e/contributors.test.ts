@@ -1,14 +1,9 @@
 import { expect, test } from 'vitest';
 import type { ContributorDto } from '../../../shared/contributors';
-import { requestBackend } from './request-backend';
-
-const databaseUrl = process.env.TEST_DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error('TEST_DATABASE_URL is required');
-}
+import { backend } from '../support/backend-fixture';
 
 test('lists the seeded contributors and their unique IDs', async () => {
-  const response = await requestBackend(databaseUrl, '/api/contributors');
+  const response = await backend.request('/api/contributors');
   expect(response.status).toBe(200);
   const contributors: ContributorDto[] = await response.json();
   expect(contributors).toEqual([
