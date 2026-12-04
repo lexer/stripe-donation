@@ -68,3 +68,43 @@ simultaneous pair. Basic readiness/contributors checks remain covered.
 Test helpers live only under test directories; production has no test listeners,
 controllers, reset storage, or test configuration branches. Fixtures reject any
 database other than app_test.
+
+## Donation UI and real Stripe tests
+
+Frontend workflow classes live in donations/application. DonationFormController
+owns form state and messages; DonationSubmission owns token creation and submission;
+DonationStatusTracker owns status checks and polling; DonationCardSession owns
+hosted-field readiness and reset. BrowserCurrentDonation owns ID allocation and
+cross-tab coordination through start, recovery-read, and compare-and-clear operations.
+StripeCardFields owns Stripe authentication and remembers one Stripe client secret
+to avoid repeatedly opening the same prompt. The page wires these classes manually.
+
+Run `.agents/skills/worktree-container/scripts/container preview` for app_dev.
+The root page collects a fixed USD amount and real Stripe-hosted card details
+with one Donate action. Vite embeds only STRIPE_PUBLISHABLE_KEY in the browser;
+the secret key stays on the backend. Submitted inputs stay frozen while unknown.
+Success/decline clears the matching ID and fields and retains an accessible
+message beside the fresh form. A later donation needs another deliberate submit.
+If replacement fields fail, Reload form recovers without resubmitting a completed
+payment. Initial loading text disappears once fresh fields are ready.
+
+Only stripe-donation.current-id is stored in localStorage. Refreshes/new tabs
+resolve that UUID immediately. Further checks wait 1, 2, 4, and repeated 5 seconds
+after request completion, without overlap. Unknown/transport failures retain the
+same ID and loading state, including after empty 204 acknowledgements. Matching
+terminal/missing results clear the ID; stale results cannot clear a newer ID.
+Web Locks coordinate submission/reset decisions, and storage events trigger a
+fresh read. No browser session, ownership cookie, amount, token, or extra attempt
+identifier is persisted.
+
+Exactly two donation UI cases use the real Stripe sandbox: 4242 4242 4242 4242
+succeeds and 4000 0000 0000 0002 declines. Use expiry 12/34 and CVC 123. Tests
+wait for visible outcome messages and cleared fields, without inspecting response
+bodies or calling Stripe SDK, REST, or CLI. The shared test-only DonationFixture clears all pre-existing app_test donations
+with SQL before each scenario.
+It never tracks requests, seeds payment states, or performs after-scenario cleanup.
+Every payment then runs through the UI, real backend, and real Stripe sandbox.
+The existing contributors test remains. The separate UI backend fixture launches
+the normal backend entry point with real Stripe; the API backend fixture uses the
+singleton fake Stripe service. Playwright awaits both application servers; full
+verification runs without webhooks.

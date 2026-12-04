@@ -1,0 +1,131 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #172c27;
+  background: #f1f3ee;
+  font-synthesis: none;
+  --color-ink: #172c27;
+  --color-accent: #163d34;
+  --color-muted: #687870;
+  --color-border: #dce3db;
+  --radius-panel: 26px;
+}
+* {
+  box-sizing: border-box;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+body {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid #84af94;
+  outline-offset: 4px;
+}
+button:disabled {
+  cursor: wait;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.field-group {
+  margin-bottom: 28px;
+}
+.field-help {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 9px 0 0;
+}
+.money-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 13px 17px;
+  background: #fff;
+}
+.money-field > span:first-child {
+  font-size: 24px;
+  color: #74867a;
+}
+.money-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 27px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.money-field:focus-within {
+  border-color: #497d62;
+  box-shadow: 0 0 0 3px #dcebdd;
+}
+.currency {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+.action-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 17px 20px;
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+  margin-top: 28px;
+  transition: background 0.15s;
+}
+.action-button:hover {
+  background: #245642;
+}
+.action-button:disabled {
+  opacity: 0.65;
+}
+.action-button > .button-arrow {
+  font-size: 23px;
+  line-height: 1;
+}
+.notice {
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin: 0 0 22px;
+}
+.notice-status {
+  background: #e9f0e7;
+  color: #285840;
+}
+.notice-alert {
+  background: #f9e9e5;
+  color: #8d302c;
+}
+.notice:empty {
+  display: none;
+}
