@@ -1,8 +1,7 @@
 # Agent instructions
 
-This repository is a reusable bootstrap template for new projects. Follow the
-tooling and verification requirements below. Keep it free of application-specific
-code.
+This repository implements a single-page USD card donation application using
+Stripe. Follow the tooling and verification requirements below.
 
 ## Repository layout
 
@@ -36,7 +35,7 @@ Use TypeScript for backend, frontend, and shared library code, including tests.
 | [Biome](https://biomejs.dev/) | Primary linter and formatter | Use a strict configuration with the full recommended rule set enabled. Check formatting and import organization, and fail verification on warnings or errors. |
 | [pnpm](https://pnpm.io/) | Package management | Use pnpm consistently for dependencies and scripts. Commit `pnpm-lock.yaml` and use frozen-lockfile installs for local verification. |
 | [Dev Containers](https://containers.dev/) | Local development environment | Use exactly one container per worktree for the backend, web frontend, PostgreSQL, and all tests. |
-| [Vitest](https://vitest.dev/) | Unit and database testing | Unit-test pure business logic and client-side models without network or database dependencies. Test every DAO operation with real queries against the isolated PostgreSQL test database. |
+| [Vitest](https://vitest.dev/) | Unit and database testing | Write unit tests only for domain models, without network or database dependencies. Test every DAO operation with real queries against the isolated PostgreSQL test database. |
 | [Playwright](https://playwright.dev/) | End-to-end UI testing | Prioritize complete user flows in the real web application, including keyboard interactions and error states. Use application APIs for scenario setup and cleanup where possible. |
 | [fast-check](https://fast-check.dev/) | Property-based testing | Use alongside Vitest for critical business logic. Define invariants and bounded generators, retain counterexamples, and record seeds and replay paths for failures. |
 
@@ -173,7 +172,12 @@ formatting checks, builds both apps, and runs all available test suites in the
 worktree container. Use `./verify-backend` and `./verify-frontend` for targeted
 checks during development.
 
-Place unit and property-based tests under each app's `test/unit/`. Place backend
+Write unit and property-based tests only for domain models, including frontend
+domain models. Do not unit-test configuration, transport adapters, controllers,
+exception filters, UI components, UI workflow coordinators, view models, or
+fixtures. Use the existing database and E2E suites for integration coverage.
+
+Place domain model unit and property-based tests under each app's `test/unit/`. Place backend
 database and DAO tests in `backend/test/database/`, API tests that send HTTP
 requests to the running backend in `backend/test/api-e2e/`, and Playwright
 browser tests in `web/test/ui-e2e/`. Use the `*.test.ts` suffix for each suite.
@@ -186,10 +190,14 @@ and UI E2E tests share that prepared database and run in that order, as
 applicable. Start test backends with `TEST_DATABASE_URL`. Fail verification if
 database preparation fails. Disable parallel workers and concurrent tests.
 
-If a test modifies database state, restore the seeded baseline in awaited
-teardown or a `finally` block, even if the test fails. Complete cleanup before
-starting the next test and fail verification if cleanup fails. Restrict cleanup
-to the worktree's test database.
+API and database tests restore the seeded baseline in awaited teardown or a
+finally block, including after failure. Real Stripe UI tests instead clear all
+pre-existing donations in the isolated app_test database before each scenario.
+Their fixture may perform only that reset, with no request tracking, state
+seeding, dependency replacement, provider calls, or after-scenario cleanup. UI
+scenarios drive the real application and Stripe sandbox as a black box. Cleanup
+failure must prevent a scenario from starting. Keep all resets scoped to the
+owning worktree test database.
 
 CI is not required. Run applicable checks locally before completing a change.
 
@@ -202,28 +210,31 @@ DAO test teardown may run SQL directly against the worktree's isolated test
 database or use data access functions or classes to restore the seeded baseline.
 DAO tests must run independently and in any order.
 
-Create API E2E tests for every endpoint. Each test focuses on a single HTTP
-request to the running backend and its response. Check the status code, response
-body against the shared response DTO, and expected outcome. Keep any fixture setup
-and cleanup requests separate from the request under test. Cover success and
-relevant validation, authorization, and error cases in separate tests using the
-isolated test database.
+Keep API E2E tests focused on critical endpoint behavior: successful donation
+creation, simultaneous identical submissions, and processed/failed/pending payment
+status. Use one request/response per case, except the concurrent duplicate case,
+which sends two identical requests together and expects one 200 and one empty 204.
+Use real isolated PostgreSQL and a handwritten Stripe fake. Treat the backend
+as a black box: start the complete application with a singleton fake Stripe service as its
+only substitute and prepare prerequisite donation rows with a separate direct SQL
+fixture. API cases assert HTTP responses without querying backend storage or calling domain
+services. Keep application startup and DI in HTTP fixtures. Keep setup and cleanup
+separate. Leave detailed validation, origin variations, and other edge cases to
+unit and database coverage. Keep essential readiness and contributors
+checks without enumerating every malformed input.
 
-Use existing application APIs for scenario-specific setup and cleanup in API
-and UI E2E tests. Add an isolated test administration endpoint only when those
-APIs cannot establish or restore the required state. Scope each test's data and
-cleanup to that test. The run-level migration and SQL seed scripts prepare the
-shared baseline separately.
-
-Register test administration endpoints only on unpublished listeners in
-explicitly enabled local development or E2E configurations. Keep their DTOs
-separate from public API DTOs and verify that the endpoints are absent from
-production.
+Keep fake services and database setup/reset helpers in test directories, not in
+production source. Do not add test-only controllers, listeners, storage adapters,
+or configuration branches to the backend implementation. A separate fixture uses
+direct SQL to prepare API scenario prerequisites and restore their data. UI
+fixtures may only clear all pre-existing donations directly from app_test before
+each scenario. Do not test fixture/fake internals or add assertion callbacks to
+fake services. Test database helpers must reject databases other than app_test.
 
 For `web/`, focus UI coverage on Playwright E2E tests against the real web
 application and backend. Each test covers a single user scenario, which may
 require multiple UI steps to reach and verify the expected outcome. Use frontend
-unit tests for pure client-side models without network or database dependencies.
+unit tests only for client-side domain models without network or database dependencies.
 
 Critical business rules should have both named boundary examples and property-based
 tests. Name tests for the behavior they verify, and do not disable checks or skip

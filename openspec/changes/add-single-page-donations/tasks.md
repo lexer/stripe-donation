@@ -6,7 +6,7 @@ Use one atomic PR per layer in a native GitHub stack: proposal, domain, storage,
 
 ## 1. Domain models and unit tests
 
-- [ ] 1.1 Introduce Donation, UsdAmount, domain validation, and narrow storage/payment interfaces without HTTP DTO, database, or Stripe SDK imports. Keep fixed $0.50–$100.00 limits and no currency property, claims, timestamps, phases, or provider-key helpers. Cover immutable parameters, final states, retirement, amount boundaries, and provider identity with unit/property tests. Update the inherited template-purpose statement and verify the domain layer independently.
+- [x] 1.1 Introduce Donation, UsdAmount, domain validation, and narrow storage/payment interfaces without HTTP DTO, database, or Stripe SDK imports. Keep fixed $0.50–$100.00 limits and no currency property, claims, timestamps, phases, or provider-key helpers. Cover immutable parameters, final states, retirement, amount boundaries, and provider identity with unit/property tests. Update the inherited template-purpose statement and verify the domain layer independently.
 
 ## 2. Storage and database tests
 
