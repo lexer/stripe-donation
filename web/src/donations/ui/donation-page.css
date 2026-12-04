@@ -1,0 +1,201 @@
+.donation-layout {
+  max-width: 1130px;
+  min-height: 100vh;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  align-items: center;
+  gap: 100px;
+  padding: 64px 40px;
+}
+.donation-intro {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 28px;
+}
+.intro-copy {
+  margin: auto 0;
+  padding: 70px 0;
+}
+.eyebrow {
+  font-size: 10px;
+  line-height: 1.8;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: #67816c;
+  margin: 0 0 25px;
+}
+.donation-intro h1 {
+  font-family: Manrope, system-ui, sans-serif;
+  font-size: 72px;
+  line-height: 1.09;
+  letter-spacing: -4px;
+  font-weight: 500;
+  margin: 0 0 27px;
+}
+.donation-intro h1 span {
+  color: #6c9271;
+}
+.intro-description {
+  max-width: 310px;
+  font-size: 17px;
+  line-height: 1.8;
+  color: var(--color-muted);
+}
+.intro-line {
+  width: 45px;
+  height: 1px;
+  background: #acbdae;
+  margin: 32px 0 20px;
+}
+.intro-footnote,
+.intro-footer {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.intro-footer {
+  margin: 0;
+}
+.donation-panel {
+  background: #fff;
+  border: 1px solid #e6ebe3;
+  border-radius: var(--radius-panel);
+  padding: 36px;
+  box-shadow: 0 18px 55px #344e3910;
+}
+.panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: #758575;
+  margin-bottom: 25px;
+}
+.small-mark {
+  background: #edf2e9;
+  color: #58785a;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.donation-panel h2 {
+  font-family: Manrope, system-ui, sans-serif;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  margin: 0 0 10px;
+}
+.panel-description {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-muted);
+  margin: 0 0 30px;
+}
+.field-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.card-fields-busy {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.secure-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 15px 0 24px;
+  color: #78847b;
+  font-size: 11px;
+}
+.secure-note strong {
+  font-size: 16px;
+  letter-spacing: -0.6px;
+  color: #52665c;
+}
+.panel-footer {
+  text-align: center;
+  border-top: 1px solid #edf0e9;
+  padding-top: 20px;
+  font-size: 11px;
+  line-height: 1.8;
+  color: #8a958c;
+}
+@media (max-width: 850px) {
+  .donation-layout {
+    gap: 35px;
+    padding: 38px 26px;
+    grid-template-columns: 1fr 440px;
+  }
+  .donation-intro h1 {
+    font-size: 53px;
+  }
+  .intro-description {
+    font-size: 15px;
+  }
+}
+@media (max-width: 700px) {
+  .donation-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 26px 18px;
+    align-items: stretch;
+  }
+  .intro-copy {
+    padding: 35px 0 0;
+  }
+  .donation-intro h1 {
+    font-size: 46px;
+    letter-spacing: -2px;
+    margin-bottom: 15px;
+  }
+  .donation-intro h1 br {
+    display: none;
+  }
+  .eyebrow {
+    margin-bottom: 14px;
+  }
+  .intro-description {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .intro-line,
+  .intro-footnote,
+  .intro-footer {
+    display: none;
+  }
+  .donation-panel {
+    padding: 28px 24px;
+  }
+  .panel-heading {
+    margin-bottom: 18px;
+  }
+}
